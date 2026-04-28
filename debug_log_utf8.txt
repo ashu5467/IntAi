@@ -1,0 +1,57 @@
+﻿
+Γùç injected env (2) from .env // tip: Γîÿ enable debugging { debug: true }
+node.exe : [23992:0417/0516
+40.674:ERROR:net\disk_cache
+\cache_util_win.cc:25] 
+Unable to move the cache: 
+Access is denied. (0x5)
+At line:1 char:1
++ & "C:\Program 
+Files\nodejs/node.exe" 
+"C:\Program 
+Files\nodejs/node_mo ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~
+    + CategoryInfo         
+     : NotSpecified: ([23  
+  992:0417/051...s denie   
+ d. (0x5):String) [], R    
+emoteException
+    + FullyQualifiedErrorI 
+   d : NativeCommandError
+ 
+[23992:0417/051640.674:ERRO
+R:net\disk_cache\disk_cache
+.cc:284] Unable to create 
+cache
+[23992:0417/051640.674:ERRO
+R:gpu\ipc\host\gpu_disk_cac
+he.cc:725] Gpu Cache 
+Creation failed: -2
+[23992:0417/051640.674:ERRO
+R:net\disk_cache\cache_util
+_win.cc:25] Unable to move 
+the cache: Access is 
+denied. (0x5)
+[23992:0417/051640.674:ERRO
+R:net\disk_cache\cache_util
+_win.cc:25] Unable to move 
+the cache: Access is 
+denied. (0x5)
+[23992:0417/051640.674:ERRO
+R:net\disk_cache\disk_cache
+.cc:284] Unable to create 
+cache
+[23992:0417/051640.674:ERRO
+R:gpu\ipc\host\gpu_disk_cac
+he.cc:725] Gpu Cache 
+Creation failed: -2
+[23992:0417/051640.674:ERRO
+R:net\disk_cache\disk_cache
+.cc:284] Unable to create 
+cache
+[23992:0417/051640.674:ERRO
+R:gpu\ipc\host\gpu_disk_cac
+he.cc:725] Gpu Cache 
+Creation failed: -2

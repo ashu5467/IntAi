@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>IntAI - Stealth Meeting Assistant</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=JetBrains+Mono&display=swap');
+
+        body {
+            margin: 0;
+            padding: 10px;
+            background: rgba(10, 10, 10, 0.85);
+            color: #eee;
+            font-family: 'Inter', sans-serif;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            user-select: none;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            padding: 4px;
+            -webkit-app-region: drag; /* NEW: Enable dragging */
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            background: #ff3b30;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 6px;
+            box-shadow: 0 0 10px #ff3b30;
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .status-dot.healthy {
+            background: #34c759;
+            box-shadow: 0 0 10px #34c759;
+        }
+
+        .status-dot.reconnecting {
+            background: #ff9500;
+            box-shadow: 0 0 10px #ff9500;
+            animation: pulse-status 1s infinite alternate;
+        }
+
+        @keyframes pulse-status {
+            from { opacity: 0.5; }
+            to { opacity: 1; }
+        }
+
+        .status-dot.beat {
+            transform: scale(1.4);
+            box-shadow: 0 0 20px currentcolor;
+        }
+
+        .persona-badge {
+            font-size: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 2px 6px;
+            border-radius: 4px;
+            color: #aaa;
+            cursor: pointer;
+            -webkit-app-region: no-drag; /* NEW: Keep clickable */
+        }
+
+        #transcript {
+            font-size: 13px;
+            height: 50px;
+            overflow-y: auto;
+            margin-bottom: 8px;
+            color: #bbb;
+            line-height: 1.4;
+        }
+
+        #suggestions {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .suggestion-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+            -webkit-app-region: no-drag; /* NEW: Keep clickable */
+        }
+
+        .suggestion-card:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: #34c759;
+        }
+
+        .shortcut-badge {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            font-size: 9px;
+            color: rgba(255, 255, 255, 0.3);
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .input-area {
+            margin-top: auto;
+            display: flex;
+            gap: 8px;
+            padding-top: 10px;
+            background: rgba(10, 10, 10, 0.9);
+            -webkit-app-region: no-drag; /* NEW: Keep clickable */
+        }
+
+        .typing-input {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 6px;
+            padding: 8px;
+            color: #fff;
+            font-size: 12px;
+            outline: none;
+        }
+
+        .typing-input:focus {
+            border-color: rgba(255, 255, 255, 0.3);
+        }
+
+        /* NEW: Content container for scrolling */
+        .content-container {
+            flex: 1;
+            overflow-y: auto;
+            height: 330px; /* Fixed height for scroll area */
+            padding-right: 2px;
+            margin-bottom: 5px;
+        }
+
+        /* Subtle Modern Scrollbar */
+        .content-container::-webkit-scrollbar, 
+        #transcript::-webkit-scrollbar {
+            width: 4px;
+        }
+        .content-container::-webkit-scrollbar-track,
+        #transcript::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .content-container::-webkit-scrollbar-thumb,
+        #transcript::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 10px;
+        }
+        .content-container::-webkit-scrollbar-thumb:hover,
+        #transcript::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .vad-meter {
+            height: 2px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 1px;
+            margin-top: 4px;
+            overflow: hidden;
+        }
+
+        #vad-level {
+            height: 100%;
+            width: 0%;
+            background: #34c759;
+            transition: width 0.05s linear;
+        }
+
+        .section-label {
+            font-weight: 600;
+            color: #34c759;
+            font-size: 11px;
+            text-transform: uppercase;
+            margin-right: 4px;
+        }
+
+        pre, code {
+            font-family: 'JetBrains Mono', monospace;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 4px;
+            border-radius: 4px;
+            font-size: 11px;
+            word-break: break-all;
+            white-space: pre-wrap;
+        }
+
+        /* NEW: Choice Chips */
+        .choices-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 10px;
+        }
+
+        .choice-chip {
+            background: rgba(88, 86, 214, 0.2);
+            border: 1px solid rgba(88, 86, 214, 0.4);
+            color: #d1d1f6;
+            padding: 4px 10px;
+            border-radius: 100px;
+            font-size: 11px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .choice-chip:hover {
+            background: rgba(88, 86, 214, 0.4);
+            border-color: #5856d6;
+        }
+
+        /* NEW: JD Modal */
+        #jdModal {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(15, 15, 15, 0.98);
+            border: 1px solid rgba(88, 86, 214, 0.5);
+            padding: 15px;
+            border-radius: 12px;
+            z-index: 1000;
+            width: 80%;
+            box-shadow: 0 0 30px rgba(0,0,0,0.5);
+        }
+
+        #jdText {
+            width: 100%;
+            height: 100px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: white;
+            border-radius: 8px;
+            font-size: 11px;
+            margin-bottom: 10px;
+            padding: 8px;
+            outline: none;
+            resize: none;
+            box-sizing: border-box;
+        }
+
+        .jd-badge {
+            font-size: 8px;
+            background: #5856d6;
+            color: white;
+            padding: 1px 4px;
+            border-radius: 3px;
+            display: none;
+            margin-left: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div>
+            <span class="status-dot" id="statusDot"></span>
+            <span style="font-size: 11px; font-weight: 600; color: #888;">IntAI</span>
+            <span id="sysAudioStatus" style="font-size: 10px; margin-left: 10px; color: #555; cursor: pointer; -webkit-app-region: no-drag;">System: OFF</span>
+        </div>
+        <div style="display: flex; align-items: center;">
+            <button id="jdBtn" title="Paste Job Description" style="background:none; border:none; color:#555; cursor:pointer; font-size:14px; -webkit-app-region:no-drag; margin-right: 8px;">📝<span id="jdBadge" class="jd-badge">JD</span></button>
+            <button id="resumeUploadBtn" title="Upload Resume" style="background:none; border:none; color:#555; cursor:pointer; font-size:14px; -webkit-app-region:no-drag; margin-right: 8px;">📎</button>
+            <select class="persona-badge" id="personaSelect">
+                <option value="Standard">Standard</option>
+                <option value="Engineer">Engineer</option>
+                <option value="Leadership">Leadership</option>
+            </select>
+        </div>
+    </div>
+
+    <div id="jdModal">
+        <div style="font-size: 11px; font-weight: 600; color: #888; margin-bottom: 8px;">Paste Job Description</div>
+        <textarea id="jdText" placeholder="Paste JD here to tailor answers..."></textarea>
+        <div style="display: flex; justify-content: flex-end; gap: 8px;">
+            <button onclick="closeJDModal()" style="background:none; border:1px solid #444; color:#888; border-radius:4px; font-size:10px; cursor:pointer; padding:4px 8px;">Cancel</button>
+            <button onclick="saveJD()" style="background:#5856d6; border:none; color:white; border-radius:4px; font-size:10px; cursor:pointer; padding:4px 10px;">Save Context</button>
+        </div>
+    </div>
+
+    <div class="content-container">
+        <div id="transcript"><i>Waiting for audio...</i></div>
+        <div class="vad-meter"><div id="vad-level"></div></div>
+        <div id="choices" class="choices-container"></div>
+        <div id="suggestions"></div>
+    <div class="input-area">
+        <input type="text" id="manualInput" class="typing-input" placeholder="Type a follow-up query... (Enter)">
+    </div>
+
+    <script>
+        const resumeUploadBtn = document.getElementById('resumeUploadBtn');
+        const jdBtn = document.getElementById('jdBtn');
+        const statusDot = document.getElementById('statusDot');
+        const jdModal = document.getElementById('jdModal');
+        const jdText = document.getElementById('jdText');
+        const jdBadge = document.getElementById('jdBadge');
+
+        // Resilience Watchdog
+        let startupTimeout = setTimeout(() => {
+            const tr = document.getElementById('transcript');
+            if (tr.innerHTML.includes('Waiting for audio')) {
+                tr.innerHTML = `<div style="color:#f85149; border: 1px solid #f85149; padding: 10px; border-radius: 8px; margin-top: 10px; font-size: 13px;">
+                    <b style="color:#ff3b30">Backend Connection Error</b><br>
+                    Engine failed to report status. Ensure 'npm install' was successful and Electron is running correctly.
+                </div>`;
+            }
+        }, 20000);
+
+        // Resilience Listeners
+        window.electronAPI.onStatusUpdate((status) => {
+            clearTimeout(startupTimeout); 
+            statusDot.className = 'status-dot ' + status;
+            window.electronAPI.log("Connectivity status changed to: " + status);
+        });
+
+        window.electronAPI.onHeartbeat(() => {
+            statusDot.classList.add('beat');
+            setTimeout(() => statusDot.classList.remove('beat'), 100);
+        });
+
+        resumeUploadBtn.onclick = async () => {
+            const status = await window.electronAPI.uploadResume();
+            if (status && status.includes("Loaded")) {
+                resumeUploadBtn.style.color = "#34c759";
+                showToast(status);
+            }
+        };
+
+        jdBtn.onclick = () => { jdModal.style.display = 'block'; jdText.focus(); };
+        function closeJDModal() { jdModal.style.display = 'none'; }
+        async function saveJD() {
+            const status = await window.electronAPI.updateJD(jdText.value);
+            if (status) {
+                jdBadge.style.display = 'inline-block';
+                jdBtn.style.color = "#58a6ff";
+                closeJDModal();
+                showToast(status);
+            }
+        }
+
+        function showToast(text) {
+            const toast = document.createElement('div');
+            toast.style = "position: fixed; top: 40px; right: 10px; background: #34c759; color: white; padding: 4px 8px; border-radius: 4px; font-size: 10px; z-index: 1000;";
+            toast.innerText = text;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        let mediaRecorder;
+        let audioContext;
+        let vadActive = false;
+        let vadThreshold = 0.02; // Sensible default for speech
+        const transcriptEl = document.getElementById('transcript');
+        const vadLevelEl = document.getElementById('vad-level');
+        const personaSelect = document.getElementById('personaSelect');
+
+        async function startRecording() {
+            window.electronAPI.log("startRecording initiated");
+            let micStream, desktopStream;
+            
+            try {
+                // 1. Try Microphone
+                window.electronAPI.log("Requesting mic access...");
+                micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                window.electronAPI.log("Microphone access GRANTED");
+            } catch (e) {
+                const errStr = `Mic error: ${e.message}. Check Windows Privacy Settings.`;
+                window.electronAPI.log(errStr);
+                transcriptEl.innerHTML = `<i style="color: #ff3b30;">${errStr}</i>`;
+                return;
+            }
+
+            try {
+                // 2. Try Desktop Audio (System Audio)
+                transcriptEl.innerHTML = `<i>Initializing System Audio...</i>`;
+                window.electronAPI.log("Requesting desktop source ID...");
+                const sourceId = await window.electronAPI.getDesktopSourceId();
+                window.electronAPI.log("Desktop source ID: " + sourceId);
+
+                if (sourceId) {
+                    window.electronAPI.log("Requesting desktop audio capture...");
+                    // FIX: Remove 'mandatory' as it is deprecated in modern Chromium/Electron
+                    desktopStream = await navigator.mediaDevices.getUserMedia({
+                        audio: { 
+                            chromeMediaSource: 'desktop', 
+                            chromeMediaSourceId: sourceId 
+                        },
+                        video: false
+                    });
+                    window.electronAPI.log("Desktop audio access GRANTED");
+                    document.getElementById('sysAudioStatus').innerText = "System: ON";
+                    document.getElementById('sysAudioStatus').style.color = "#58a6ff";
+                } else {
+                    throw new Error("No desktop source selected");
+                }
+            } catch (e) {
+                window.electronAPI.log("Desktop audio FAILED: " + e.message);
+                document.getElementById('sysAudioStatus').innerText = "System: BLOCKED";
+                document.getElementById('sysAudioStatus').style.color = "#f85149";
+                // fallback to mic only
+            }
+
+            try {
+                // 3. Setup Audio Context & Mixing
+                transcriptEl.innerHTML = `<i>Connecting to Brain...</i>`;
+                window.electronAPI.log("Initializing AudioContext...");
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                
+                // CRITICAL: Resume AudioContext (Autoplay Policy)
+                if (audioContext.state === 'suspended') {
+                    window.electronAPI.log("AudioContext is suspended, resuming...");
+                    await audioContext.resume();
+                    window.electronAPI.log("AudioContext resumed, state: " + audioContext.state);
+                }
+
+                const mixedDest = audioContext.createMediaStreamDestination();
+                const micSource = audioContext.createMediaStreamSource(micStream);
+                micSource.connect(mixedDest);
+                
+                const analyser = audioContext.createAnalyser();
+                analyser.fftSize = 256;
+                const dataArray = new Float32Array(analyser.frequencyBinCount);
+                micSource.connect(analyser);
+
+                if (desktopStream) {
+                    const desktopSource = audioContext.createMediaStreamSource(desktopStream);
+                    desktopSource.connect(mixedDest);
+                    desktopSource.connect(analyser);
+                }
+                
+                const mixedStream = mixedDest.stream;
+                
+                // MimeType Resilience Check
+                const mimeType = 'audio/webm;codecs=opus';
+                if (!MediaRecorder.isTypeSupported(mimeType)) {
+                    window.electronAPI.log(`Error: ${mimeType} is not supported on this device.`);
+                    transcriptEl.innerHTML = `<i style="color: #ff3b30;">Format error: Opus codec not supported.</i>`;
+                    return;
+                }
+
+                window.electronAPI.log("Starting MediaRecorder...");
+                mediaRecorder = new MediaRecorder(mixedStream, { mimeType: mimeType });
+
+                let isFirstChunk = true;
+
+                mediaRecorder.ondataavailable = async (event) => {
+                    if (event.data.size > 0) {
+                        const buffer = await event.data.arrayBuffer();
+                        const uint8 = new Uint8Array(buffer);
+                        window.electronAPI.sendAudioData(uint8);
+                        
+                        // Pulse the status dot to show data flow
+                        statusDot.style.opacity = '0.5';
+                        setTimeout(() => statusDot.style.opacity = '1', 100);
+                    }
+                };
+
+                mediaRecorder.onstart = () => {
+                    window.electronAPI.log("MediaRecorder STARTED");
+                    transcriptEl.innerHTML = `<i>Brain processing... (Status: Green)</i>`;
+                    window.electronAPI.startAudio(); 
+                };
+
+                mediaRecorder.start(250);
+
+                // VAD Logic Loop
+                function checkVAD() {
+                    analyser.getFloatTimeDomainData(dataArray);
+                    let sumSquares = 0.0;
+                    for (const amplitude of dataArray) { sumSquares += amplitude * amplitude; }
+                    const volume = Math.sqrt(sumSquares / dataArray.length);
+                    vadLevelEl.style.width = Math.min(100, volume * 1000) + '%';
+                    
+                    if (volume > vadThreshold) {
+                        if (!vadActive) { vadActive = true; vadLevelEl.style.background = '#34c759'; }
+                    } else if (vadActive) {
+                        vadActive = false; vadLevelEl.style.background = '#aaa';
+                    }
+                    requestAnimationFrame(checkVAD);
+                }
+                checkVAD();
+                window.electronAPI.log("Audio setup cycle COMPLETE");
+
+            } catch (err) {
+                window.electronAPI.log("Final setup ERROR: " + err.message);
+                transcriptEl.innerHTML = `<i style="color: #ff3b30;">Mixing error: ${err.message}</i>`;
+                console.error(err);
+            }
+        }
+
+        // Handle typing input
+        document.getElementById('manualInput').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                const query = e.target.value;
+                if (!query) return;
+                window.electronAPI.sendManualQuery({ query, persona: personaSelect.value });
+                e.target.value = '';
+                transcriptEl.innerHTML = `<i>Processing query...</i>`;
+            }
+        });
+
+        // Listen for transcription
+        window.electronAPI.onTranscriptUpdate(async (event, data) => {
+            const { transcript, isFinal, speaker } = data;
+            const prefix = speaker === 1 ? '<span style="color:#58a6ff;font-weight:600;">Interviewer:</span> ' : '';
+            transcriptEl.innerHTML = isFinal ? `<span>${prefix}${transcript}</span>` : `<i style="color: #888;">${prefix}${transcript}...</i>`;
+            
+            // Auto-scroll transcript
+            transcriptEl.scrollTop = transcriptEl.scrollHeight;
+
+            if (isFinal) {
+                const qWords = ['what', 'how', 'why', 'can', 'should', 'would', 'is', 'are', 'who', 'tell', 'explain', 'could', 'create'];
+                const words = transcript.toLowerCase().trim().split(' ');
+                if (qWords.includes(words[0])) {
+                    console.log("LOG: Manual word-hit question detection.");
+                    const options = await window.electronAPI.getQuestionOptions(transcript);
+                    if (options && options.length > 0) renderChoices(options);
+                }
+            }
+        });
+
+        // NEW: Auto-Question Listener from AI Brain
+        window.electronAPI.onAutoQuestions((options) => {
+            console.log("LOG: Auto-questions received from brain.");
+            renderChoices(options);
+            // Scroll to show new chips
+            document.querySelector('.content-container').scrollTop = 0;
+        });
+
+        function renderChoices(options) {
+            const container = document.getElementById('choices');
+            container.innerHTML = '';
+            options.forEach(opt => {
+                const chip = document.createElement('div');
+                chip.className = 'choice-chip';
+                chip.innerText = opt;
+                chip.onclick = () => {
+                    window.electronAPI.sendManualQuery({ query: opt, persona: personaSelect.value });
+                    container.innerHTML = ''; // Clear choices once picked
+                };
+                container.appendChild(chip);
+            });
+        }
+
+        // NEW: Reconnect Listener
+        document.getElementById('sysAudioStatus').onclick = () => {
+            console.log("LOG: Manual audio reconnect triggered");
+            startRecording(); 
+        };
+
+        // Listen for AI suggestions
+        const suggestionsEl = document.getElementById('suggestions');
+        const contentContainer = document.querySelector('.content-container');
+
+        window.electronAPI.onSuggestionUpdate((event, data) => {
+            const { text, isFinal } = data;
+            
+            // Structured Parser for What/Why/When and Code
+            let formatted = text
+                .replace(/What:/g, '<span class="section-label">What:</span>')
+                .replace(/Why:/g, '<span class="section-label">Why:</span>')
+                .replace(/When:/g, '<span class="section-label">When:</span>')
+                .replace(/```(?:[a-z]+)?([\s\S]*?)```/g, '<pre><code>$1</code></pre>');
+
+            const suggestions = formatted.split(/\r?\n?\d+\.\s+/).filter(s => s.trim().length > 5);
+            
+            suggestionsEl.innerHTML = '';
+            suggestions.forEach((s, idx) => {
+                if (idx > 2) return;
+                const card = document.createElement('div');
+                card.className = 'suggestion-card';
+                card.innerHTML = `${s} <span class="shortcut-badge">Alt+${idx+1}</span>`;
+                card.onclick = () => {
+                    navigator.clipboard.writeText(s);
+                    card.style.borderColor = '#34c759';
+                    setTimeout(() => card.style.borderColor = 'rgba(255,255,255,0.1)', 500);
+                };
+                suggestionsEl.appendChild(card);
+            });
+
+            // Auto-scroll to show new suggestions
+            contentContainer.scrollTop = contentContainer.scrollHeight;
+        });
+
+        // Handle physical shortcuts from main
+        window.electronAPI.onCopySuggestion((event, index) => {
+            const cards = suggestionsEl.getElementsByClassName('suggestion-card');
+            if (cards[index]) cards[index].click();
+        });
+
+        // Focus input shortcut
+        window.electronAPI.onFocusInput(() => {
+            console.log("LOG: Focus shortcut received");
+            document.getElementById('manualInput').focus();
+        });
+
+        startRecording();
+    </script>
+</body>
+</html>

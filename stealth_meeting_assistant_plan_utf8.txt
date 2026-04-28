@@ -1,0 +1,138 @@
+﻿DEVELOPMENT PLAN
+Stealth AI Meeting Assistant
+Desktop Application for Real-Time Client Meeting Support
+Confidential — Internal Use Only
+Executive Summary
+This document outlines the development plan for a desktop application that listens to client questions during meetings and provides real-time AI-powered answer suggestions — visible only to the host user, even when the screen is shared.
+Core stealth mechanism: The app uses OS-level APIs to exclude itself from screen capture. On Windows: SetWindowDisplayAffinity(DWMA_EXCLUDED_FROM_CAPTURE). On macOS: NSWindowSharingNone. The window appears normally on your monitor but is invisible in screen recordings, Zoom, Teams, Google Meet, and any other screen-sharing tool.
+Project Overview
+Timeline
+10–14 weeks (solo developer)
+Target Platforms
+Windows 10/11, macOS 13+ (Intel & Apple Silicon)
+Recommended Framework
+Electron (faster) or Tauri (leaner)
+STT Options
+Local: Whisper.cpp  |  Cloud: Deepgram Nova-2
+LLM Options
+Cloud: Claude API / GPT-4o  |  Local: Ollama + Llama 3
+Stealth APIs
+Windows: DWMA_EXCLUDED_FROM_CAPTURE  |  macOS: NSWindowSharingNone
+Distribution
+Self-hosted .exe / .dmg, private GitHub release
+System Architecture
+The app is composed of four layers working together in a pipeline:
+Audio Layer: Captures microphone input using OS audio APIs and streams chunks to the transcription engine.
+Transcription Layer: Converts speech to text in near real-time (Whisper locally or Deepgram via cloud).
+AI Layer: Detects questions in the transcript and sends context to the LLM (Claude or GPT-4o) to generate ranked answer suggestions.
+Overlay Layer: Displays the suggestions in a transparent, screen-capture-excluded floating window with keyboard controls.
+Development Phases
+The project is structured into five sequential phases. Each phase has clear deliverables and can be tested independently before moving to the next.
+Phase 1: Foundation & Stealth Window   |   2 Weeks
+Set up the desktop app shell and implement OS-level screen-capture exclusion so the window is invisible on screen share from day one.
+Key Tasks
+Architecture Options
+Choose framework: Electron (JS) or Tauri (Rust)
+Implement SetWindowDisplayAffinity on Windows (DWMA_EXCLUDED_FROM_CAPTURE)
+Implement NSWindowSharingNone on macOS for capture exclusion
+Create transparent, borderless, always-on-top overlay window
+Verify invisibility: test via Zoom, Teams, Meet, OBS
+Build system tray icon for show/hide and settings
+Set up auto-start on login option
+Electron
+Faster to build using JS/React. Larger binary (~120MB). Use setContentProtection(true) on macOS.
+Tauri
+Smaller binary (~8MB), Rust backend. Better audio performance. Steeper learning curve.
+Tech stack: Electron / Tauri  •  Windows API  •  macOS Cocoa  •  Node.js / Rust
+Phase 2: Audio Capture & Transcription   |   3 Weeks
+Capture microphone audio in real time and convert speech to text using a local or cloud STT engine with low latency.
+Key Tasks
+Architecture Options
+Capture microphone input via Web Audio API (Electron) or cpal crate (Tauri)
+Stream audio in 1-2 second chunks for low-latency transcription
+Integrate Whisper (local, via whisper.cpp) or Deepgram / AssemblyAI for cloud STT
+Detect question vs. statement patterns using NLP heuristics or LLM classification
+Build a rolling transcript buffer to maintain conversation context (last N turns)
+Implement Voice Activity Detection (VAD) to handle silence and noise
+Local STT (Whisper)
+Privacy-first, works offline. ~200-500ms latency. Best for sensitive client meetings with confidential data.
+Cloud STT (Deepgram)
+Higher accuracy, real-time streaming. Requires internet. Use Deepgram Nova-2 for best speed and accuracy.
+Tech stack: Whisper.cpp  •  Deepgram API  •  Web Audio API  •  cpal (Rust)  •  VAD
+Phase 3: AI Suggestion Engine   |   3 Weeks
+Feed transcribed questions into an LLM and stream back relevant answer suggestions in real time with contextual awareness.
+Key Tasks
+Architecture Options
+Integrate Claude API (claude-sonnet) or GPT-4o for answer suggestions
+Build system prompt with user role, product/service context, and preferred tone
+Implement streaming responses so suggestions appear word-by-word
+Add context-aware prompting: include last 5 transcript exchanges per call
+Create suggestion cards model with multiple ranked alternative answers
+Allow user to upload a briefing document to prime the model before a meeting
+Cloud LLM (Claude / GPT-4o)
+Best quality suggestions. ~1-2s first-token latency. Requires internet connection.
+Local LLM (Ollama)
+Llama 3 or Mistral for full offline use. Higher hardware requirement (16GB RAM recommended).
+Tech stack: Claude API  •  OpenAI API  •  LangChain (optional)  •  Streaming SSE
+Phase 4: Overlay UI & UX   |   3 Weeks
+Design the floating overlay panel visible only to the host user — clean, low-distraction, and fully keyboard-navigable.
+Key Tasks
+Architecture Options
+Design compact overlay: live transcript strip at top, suggestion cards below
+Add opacity/transparency controls for the overlay panel
+Implement keyboard shortcuts: accept suggestion, next/prev, pause/resume
+One-click copy-to-clipboard for any suggestion
+Auto-position: snap to corner/edge, user-draggable
+Font size, dark/light theme, and compact mode settings
+Minimal 'listening' LED indicator dot showing active state
+Overlay layout
+Transcript strip (2 lines) + 2-3 suggestion cards + action buttons. Recommended max width: 320px.
+Global hotkeys
+Register hotkeys at OS level so they work even when the overlay is not the focused window.
+Tech stack: React / Svelte  •  Tailwind CSS  •  Framer Motion  •  Electron IPC
+Phase 5: Testing, Security & Distribution   |   2 Weeks
+Harden the app, verify stealth on all major platforms, and package for secure distribution.
+Key Tasks
+Architecture Options
+Test stealth on: Zoom, Teams, Google Meet, Webex, Loom, OBS screen capture
+Test on Windows 10/11 and macOS 13+ (Intel and Apple Silicon)
+Store API keys securely in OS keychain (not plain config files)
+Add local-only transcript mode — never send audio to cloud
+Code-sign the app (required for macOS Gatekeeper; recommended for Windows)
+Package with auto-updater (Electron Forge / Tauri updater)
+Write user setup and onboarding guide
+Privacy mode
+Fully offline operation with local STT + local LLM. No data leaves the device at any point.
+Distribution
+Self-hosted .exe / .dmg download or private GitHub release. No app store required.
+Tech stack: Electron Forge  •  Tauri Updater  •  Code Signing  •  OS Keychain
+Key Technical Decisions
+1. Framework Choice
+Electron is recommended for teams already working in JavaScript/TypeScript — it has mature libraries for audio capture, system tray, and OS APIs. Tauri is the better choice if bundle size and memory usage are priorities, and the team is comfortable with Rust.
+2. Local vs. Cloud STT
+For client meetings involving confidential or sensitive information, local Whisper (via whisper.cpp) is the safer default. Cloud STT via Deepgram gives noticeably better accuracy and real-time streaming if the meeting context is less sensitive.
+3. LLM Provider
+Claude Sonnet via the Anthropic API is recommended for suggestion quality and response formatting. GPT-4o is a strong alternative. For fully offline operation, Ollama running Llama 3.1 (8B or 70B) on a 16GB+ RAM machine provides reasonable quality without any cloud dependency.
+4. Privacy Architecture
+Build privacy controls in from day one. Offer a fully offline mode where both STT and LLM run locally. Store all API keys in the OS keychain (Keychain on macOS, Credential Manager on Windows) — never in plain config files. Transcripts should be held only in memory and never written to disk unless the user explicitly enables a session log.
+Risks & Mitigations
+Risk
+Likelihood
+Mitigation
+OS API changes break stealth
+Low
+Test on every major OS update; fallback: minimize window off-screen
+High STT latency
+Medium
+Use VAD to send only speech segments; buffer and batch chunks
+LLM suggestion irrelevance
+Medium
+Fine-tune system prompt; add briefing doc upload feature
+macOS app notarization issues
+Low
+Apple-sign and notarize early; test Gatekeeper on clean machines
+Audio capture permissions denied
+Low
+Request mic permissions on first launch with clear explanation
+Stealth Meeting Assistant — Development Plan   |   Estimated Timeline: 10–14 weeks   |   Confidential
+
